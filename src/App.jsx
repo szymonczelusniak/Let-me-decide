@@ -3,11 +3,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import "./App.css";
 
 const initialSuggestions = [
-  "Exaple AI suggestion 1",
-  "Example AI suggestion 2",
-  "Example AI suggestion 3",
-  "Example AI suggestion 4",
-  "Example AI suggestion 5",
+  "suggestion 1",
+  "suggestion 2",
+  "suggestion 3",
+  "suggestion 4",
+  "suggestion 5",
 ];
 
 const getSliderColor = (value) => {
@@ -66,7 +66,7 @@ function SuggestionCard({ text, rating, onChange, locked }) {
                 {rating.toFixed(1)}
               </div>
 
-              <div className="flex justify-between w-28 text-xs text-zinc-400">
+              <div className="flex justify-between w-28 text-xs text-zinc-400 w-full">
                 <span>1</span>
                 <span>3</span>
                 <span>5</span>
@@ -78,19 +78,20 @@ function SuggestionCard({ text, rating, onChange, locked }) {
   );
 }
 
+
 export default function GoalRatingApp() {
-  const [goal] = useState("Become better at public speaking");
+  const [goal] = useState("Wygeneruj mi minimalistyczna nazwe kanału yt naukowego. nazywam się szymon.");
   const [suggestions, setSuggestions] = useState(initialSuggestions);
   const [ratings, setRatings] = useState(Array(5).fill(3));
   const [roundFinished, setRoundFinished] = useState(false);
   const [newRoundReady, setNewRoundReady] = useState(false);
   const [pendingSuggestions, setPendingSuggestions] = useState([]);
+  const [LocalAI, setAItype] = useState(true) /* true == Local, false == API */
 
   const positiveCount = useMemo(
       () => ratings.filter((rating) => rating >= 4).length,
       [ratings]
   );
-
   const completed = positiveCount >= 3;
 
   const updateRating = (index, value) => {
@@ -161,6 +162,8 @@ Return ONLY valid JSON array. No markdown. No extra text.
     }
   };
 
+
+
   const startNewRound = () => {
     if (pendingSuggestions.length === 5) {
       setSuggestions(pendingSuggestions);
@@ -172,7 +175,11 @@ Return ONLY valid JSON array. No markdown. No extra text.
   };
 
   return (
+      <div className="bg-zinc-100">
+        <div className="flex justify-end pt-2 pr-2">settings</div>
       <div className="min-h-screen bg-zinc-100 p-8 flex flex-col items-center gap-8">
+
+
         <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -250,6 +257,7 @@ Return ONLY valid JSON array. No markdown. No extra text.
             )}
           </AnimatePresence>
         </div>
+      </div>
       </div>
   );
 }
