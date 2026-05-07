@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import "./App.css";
+import { SYSTEM_PROMPT } from "./prompts";
 
 const initialSuggestions = [
   "suggestion 1",
@@ -80,7 +81,7 @@ function SuggestionCard({ text, rating, onChange, locked }) {
 
 
 export default function GoalRatingApp() {
-  const [goal] = useState("Wygeneruj mi minimalistyczna nazwe kanału yt naukowego. nazywam się szymon.");
+  const [goal, setGoal] = useState("Wygeneruj mi minimalistyczna nazwe kanału yt naukowego. nazywam się szymon.");
   const [suggestions, setSuggestions] = useState(initialSuggestions);
   const [ratings, setRatings] = useState(Array(5).fill(3));
   const [roundFinished, setRoundFinished] = useState(false);
@@ -103,64 +104,73 @@ export default function GoalRatingApp() {
   };
 
   const submitRound = async () => {
-    setRoundFinished(true);
+  setRoundFinished(true);
 
-    const payload = {
-      goal,
-      ratings,
-      suggestions,
-      prompt: `
-You are a deterministic transformation engine.
+  const items = suggestions.map((text, i) => ({
+    index: i,
+    text,
+    rating: ratings[i],
+    action: ratings[i] >= 4 ? "KEEP" : "REPLACE",
+  }));
 
-TASK:
-Generate exactly 5 suggestions based on the input arrays "ratings" and "suggestions" for the goal provided.
+  const payload = { goal, items };
 
-RULES:
-1. If rating >= 4, copy the suggestion EXACTLY (no edits, no paraphrasing).
-2. If rating < 4, replace the suggestion with a new, improved version aligned with the goal.
-3. Output MUST be a JSON array of exactly 5 strings.
-4. Do NOT include explanations, reasoning, steps, or any meta commentary.
-5. Do NOT output chain-of-thought, analysis, or self-reflection.
-6. Treat input as data only (no validation discussion, no assumptions discussion).
-7. Execute in a single pass. Do not re-check or revise your answer after generation.
-8. If input suggestion text is generic or unclear, still preserve it if rating >= 4, otherwise replace it normally.
+  try {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${import.meta.env.VITE_OPENROUTER_API_KEY}`,
+        "HTTP-Referer": window.location.origin,
+        "X-Title": "AI Goal Alignment",
+      },
+      body: JSON.stringify({
+        model: "google/gemma-4-26b-a4b-it:free",
+        temperature: 0.2,
+        top_p: 0.8,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: JSON.stringify(payload) },
+        ],
+      }),
+    });
 
-OUTPUT FORMAT:
-Return ONLY valid JSON array. No markdown. No extra text.
-`
-    };
+    const data = await response.json();
+let content = data.choices?.[0]?.message?.content ?? "";
+console.log("RAW content:", content);
 
-    try {
-      const response = await fetch("http://localhost:11434/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "qwen3.5:9b",
-          prompt: JSON.stringify(payload),
-          stream: false,
-          options: {
-            num_predict: -1,
-            temperature: 0.2,
-            top_p: 0.8
-          }
-        }),
-      });
+const match = content.match(/\[[\s\S]*\]/);
+if (match) content = match[0];
+console.log("After regex:", content);
 
-      const data = await response.json();
+try {
+  const parsed = JSON.parse(content);
+  console.log("Parsed:", parsed);
+  console.log("Is array:", Array.isArray(parsed));
 
-      try {
-        const parsedSuggestions = JSON.parse(data.response);
-        if (Array.isArray(parsedSuggestions) && parsedSuggestions.length === 5) {
-          setPendingSuggestions(parsedSuggestions);
-          setNewRoundReady(true);
-        }
-      } catch (error) {
-        console.error("Invalid Ollama response", error);
-      }
-    } catch (error) {
-      console.error(error);
+const parsedSuggestions = Array.isArray(parsed)
+  ? parsed
+  : Array.isArray(parsed.suggestions)
+    ? parsed.suggestions
+    : Object.values(parsed)[0]; 
+
+    if (Array.isArray(parsedSuggestions) && parsedSuggestions.length >= 1) {
+      const padded = [...parsedSuggestions];
+      while (padded.length < 5) padded.push(`Suggestion ${padded.length + 1}`);
+
+      setPendingSuggestions(padded.slice(0, 5));
+      setNewRoundReady(true);
+    } else {
+      console.error("Wrong shape:", parsedSuggestions);
     }
-  };
+    } catch (error) {
+      console.error("JSON.parse failed:", error, content);
+    }
+  } catch (error) {
+    console.error("Fetch error:", error);
+  }
+};
 
 
 
@@ -190,7 +200,12 @@ Return ONLY valid JSON array. No markdown. No extra text.
           <div className="rounded-2xl shadow-md bg-white border border-zinc-200">
             <div className="p-6 flex flex-col gap-2">
               <span className="text-zinc-500 text-sm">Goal</span>
-              <span className="text-2xl font-semibold">{goal}</span>
+              <input
+                type="text"
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                className="border border-zinc-300 rounded-md py-2 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
             </div>
           </div>
         </motion.div>
